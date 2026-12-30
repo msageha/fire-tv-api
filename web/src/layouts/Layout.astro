@@ -1,0 +1,35 @@
+---
+import "@/styles/global.css";
+
+interface Props {
+  title: string;
+}
+
+const { title } = Astro.props;
+// ビルドした画面は `/static/` の下で配信される (astro.config.mjs の base)。
+const base = import.meta.env.BASE_URL.replace(/\/$/u, "");
+---
+
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
+    <title>{title} | Fire TV</title>
+  </head>
+  <body class="min-h-screen bg-neutral-100 text-base text-neutral-900 text-pretty leading-relaxed antialiased [word-break:auto-phrase] dark:bg-neutral-950 dark:text-neutral-100">
+    <header class="border-neutral-200 border-b bg-white dark:border-neutral-800 dark:bg-neutral-900">
+      <p class="mx-auto max-w-6xl px-4 py-3 font-bold text-lg">Fire TV</p>
+    </header>
+    <main class="mx-auto max-w-6xl px-4 py-6">
+      <h1 class="sr-only">{title}</h1>
+      <slot />
+    </main>
+    {/* 改変版の UI にも権利の表示を求める AGPL-3.0 の 5 条 d は、元の UI が 0 条の項目 (著作権・無保証・再配布の条件・全文の場所) を表示しているときだけ働く。 */}
+    <footer class="mx-auto max-w-6xl px-4 pb-6 text-neutral-600 text-sm dark:text-neutral-300">
+      <p>© 2026 Mizuki Sango (msageha) · <a class="underline" href="https://github.com/msageha/fire-tv-api">ソースコード</a></p>
+      <p>無保証です。<a class="underline" href="https://github.com/msageha/fire-tv-api/blob/main/LICENSE">AGPL-3.0</a> の条件で再配布できます。</p>
+    </footer>
+  </body>
+</html>

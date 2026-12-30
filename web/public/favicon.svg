@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Fire TV</title>
+  <rect width="32" height="32" rx="7" fill="#ea580c"/>
+  <rect x="5" y="7" width="22" height="14" rx="2" fill="#fff"/>
+  <path d="M14 10.5v7l6-3.5z" fill="#ea580c"/>
+  <rect x="11" y="23" width="10" height="2" rx="1" fill="#fff"/>
+</svg>
