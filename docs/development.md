@@ -130,13 +130,15 @@ shell が無いので、`docker exec <container> sh` で入れず、shell を前
 
 lint の指摘は原因を直します。直せない誤検知だけを、理由を添えて次の場所で除外します。
 
-| ツール          | 除外の書き方                                                                      |
-| --------------- | --------------------------------------------------------------------------------- |
-| ruff / ty       | 規則名付きの `# noqa: <code>`・`# ty: ignore[<rule>]`                             |
-| Biome           | `web/biome.jsonc` で規則を外す (理由をコメントに書く)                             |
-| hadolint        | `.hadolint.yaml` の `ignored` (Dockerfile 内の `# hadolint ignore=` は拒否される) |
-| typos           | `typos.toml`                                                                      |
-| arbitre・zizmor | 理由を添えた ignore コメントか `.github/arbitre.yaml`                             |
+| ツール          | 除外の書き方                                                                                                                                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| ruff / ty       | `# noqa: <code>`・`# ty: ignore[<rule>]`。ruff の同じ規則を同じ理由でファイルの何か所も外すなら、`api/pyproject.toml` の `per-file-ignores` |
+| Biome           | `biome-ignore lint/<group>/<rule>: <理由>` のコメント。`web/` 全体に当てはまる理由なら `web/biome.jsonc` で規則を外す                       |
+| hadolint        | `.hadolint.yaml` の `ignored` (Dockerfile 内の `# hadolint ignore=` は拒否される)                                                           |
+| typos           | `typos.toml`                                                                                                                                |
+| arbitre・zizmor | 理由を添えた ignore コメントか `.github/arbitre.yaml`                                                                                       |
+
+ruff の診断に出るのは規則の名前だけなので、`# noqa` に書く code は `mise exec uv -- uv run --locked --project api ruff rule <name>` で調べます。
 
 Dockerfile に `LABEL` を足すときは、`.hadolint.yaml` の `label-schema` にも足します (schema に無い label は拒否される)。
 

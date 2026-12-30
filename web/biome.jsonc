@@ -51,13 +51,18 @@
       "nursery": {
         "noBaseToString": "on",
         "noInvalidFetchOptions": "on",
+        "noLateCurrentTargetAccess": "on",
+        "noLateEventControl": "on",
         "noMisusedPromises": "on",
         "noMisusedSpread": "on",
+        "noTailwindConflictingClasses": "on",
         "noUnsafeMemberAccess": "on",
+        "noUnsafeReturn": "on",
         "noUnsafeTypeAssertion": "on",
         "useAwaitThenable": "on",
         "useExhaustiveSwitchCases": "on",
-        "usePromiseRejectErrors": "on"
+        "usePromiseRejectErrors": "on",
+        "useReactCompiler": "on"
       },
       "performance": {
         "preset": "all",
@@ -124,6 +129,10 @@
       "tailwindDirectives": true
     }
   },
+  // 既定では .astro の template を検査しない。
+  "html": {
+    "experimentalFullSupportEnabled": true
+  },
   "assist": {
     "actions": {
       "source": {
@@ -147,16 +156,9 @@
   },
   "overrides": [
     {
-      // Biome は .astro の template を解析しないので、frontmatter で宣言して template でだけ使う import と変数を未使用と誤検知する。
       "includes": ["**/*.astro"],
       "linter": {
         "rules": {
-          "correctness": {
-            "noUnusedImports": "off",
-            "noUnusedVariables": "off",
-            // .astro のコンポーネントの default export を解釈せず、存在しない export と誤検知する。存在しない import は astro check が検出する。
-            "noUnresolvedImports": "off"
-          },
           "style": {
             // Astro のコンポーネントは default export なので、ファイル名を export 名と照合できない。Astro の慣習の PascalCase のコンポーネント名と、URL になる kebab-case のページ名を許す。
             "useFilenamingConvention": {
