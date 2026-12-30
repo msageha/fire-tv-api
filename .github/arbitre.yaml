@@ -24,6 +24,8 @@ config-secrets:
 required-checks:
   - name: prek
     branches: [main]
+  - name: verify
+    branches: [main]
   - name: actions-lint / zizmor
     branches: [main]
   - name: actions-lint / arbitre
