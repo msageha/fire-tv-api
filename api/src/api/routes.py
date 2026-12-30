@@ -56,7 +56,7 @@ async def health() -> Health:
 
 @router.get("/device", tags=["device"], responses=_DEVICE_ERRORS)
 async def get_device(dial: Dial) -> DeviceDescription:
-    """つないでいる Fire TV の接続先・名前・機種を返す。ペアリングは要らず、読んでもテレビの画面は変わらない。"""
+    """つないでいる Fire TV の接続先・名前・機種・機体の ID を返す。ペアリングは要らず、読んでもテレビの画面は変わらない。"""
     return await dial.description()
 
 
