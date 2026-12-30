@@ -22,6 +22,7 @@ const SHAPE_CLASS = {
 
 /**
  * 1 つの機能をまとめたカード。失敗 (`error`) は本文の下に、成功の短い知らせ (`notice`) は見出しの下の行に出す。
+ * `notice` を渡さないカードには、知らせの行を置かない。
  */
 export function Panel({
   title,
@@ -45,18 +46,20 @@ export function Panel({
           {Icon ? <Icon aria-hidden={true} className="size-5 text-neutral-500" /> : null}
           {title}
         </h2>
-        {/* 知らせの行は、空でも 1 行分の高さを取っておき、出たり消えたりしても下のボタンを動かさない。 */}
-        <p
-          role="status"
-          className="flex min-h-7 items-start gap-1 text-emerald-700 dark:text-emerald-400"
-        >
-          {notice ? (
-            <>
-              <CircleCheck aria-hidden={true} className="mt-1 size-5 shrink-0" />
-              {notice}
-            </>
-          ) : null}
-        </p>
+        {/* 知らせの行は、空 (null) でも 1 行分の高さを取っておき、出たり消えたりしても下のボタンを動かさない。 */}
+        {notice === undefined ? null : (
+          <p
+            role="status"
+            className="flex min-h-7 items-start gap-1 text-emerald-700 dark:text-emerald-400"
+          >
+            {notice ? (
+              <>
+                <CircleCheck aria-hidden={true} className="mt-1 size-5 shrink-0" />
+                {notice}
+              </>
+            ) : null}
+          </p>
+        )}
       </header>
       {description ? (
         <p className="-mt-2 text-neutral-600 dark:text-neutral-400">{description}</p>

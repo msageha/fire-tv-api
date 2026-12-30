@@ -18,5 +18,9 @@ class FireTvKeyboardClosedError(FireTvError):
     """テレビの画面に、文字を入れられる入力欄が開いていない。"""
 
 
+class FireTvUnsupportedLinkError(FireTvError):
+    """開き方を知らない URL。"""
+
+
 class TokenStoreError(Exception):
     """token の保存先を使えない。"""

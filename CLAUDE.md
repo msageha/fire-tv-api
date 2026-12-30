@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Fire TV を LAN から操作する REST サーバー (FastAPI + pydantic、Python 3.14、uv) と、ブラウザで使う Web UI (`web/`)。スマートフォンの Fire TV アプリと同じ操作用 API (HTTPS、port 8080) を使い、DIAL (port 8009) でそのサービスを起動させる。
+Fire TV を LAN から操作する REST サーバー (FastAPI + pydantic、Python 3.14、uv) と、ブラウザで使う Web UI (`web/`)。スマートフォンの Fire TV アプリと同じ操作用 API (HTTPS、port 8080) を使い、DIAL (port 8009) でそのサービスの起動と、YouTube の動画・Netflix の作品を開く操作を行う。
 使い方と endpoint は README.md、コードの構成・ツール・CI・依存の更新・リポジトリ設定は docs/development.md、Fire TV との通信の詳細と実機で確かめた範囲は docs/protocol.md を参照する。
 API サーバーの Python のプロジェクト (`pyproject.toml`・`uv.lock`・`.python-version`・`src/`) は `api/` の下にある。以下でこれらと `.venv` を指すパスは `api/` からの相対パス。
 Web UI (Astro + React、pnpm) は build した静的ファイルを API サーバーが `/static/` で配信する (`/` は `/static/` へ redirect する)。`/docs` の Swagger UI も、CDN からではなく、web の build が `static/swagger-ui/` に置く `swagger-ui-dist` のファイルを読む。
@@ -45,4 +45,4 @@ Python を扱う mise task (`dev`・`lint`・`format`・`clean`) は mise が `a
 - 接続できた後に失敗した要求は送り直さない (ボタンの二重押しになる)。送り直すのは、接続を確立できず (拒否・時間切れ)、届いていないときだけ。
 - 1 つの操作は 25 秒で打ち切る。Web UI は 30 秒で要求を打ち切るので、これより長くするなら `web/src/api/client.ts` も合わせる。
 - Web UI は、開いただけでは操作用 API のサービスを起動させない (読むのは `/api/device` と `/api/pairing` だけ)。
-- 実機の状態を変える操作 (PIN の表示・ボタン・アプリの起動・文字入力) は、指示があるときだけ送る。動作は、手元に fake の Fire TV (DIAL と HTTPS のサーバー) を立てて確かめる。
+- 実機の状態を変える操作 (PIN の表示・ボタン・アプリの起動・リンクを開く・文字入力) は、指示があるときだけ送る。動作は、手元に fake の Fire TV (DIAL と HTTPS のサーバー) を立てて確かめる。

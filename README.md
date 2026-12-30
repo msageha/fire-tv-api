@@ -15,11 +15,12 @@ flowchart LR
 できること:
 
 - リモコンのボタン (十字キー・決定・戻る・ホーム・メニュー・再生と一時停止・早送りと早戻し・スリープと復帰・音量と消音・テレビの電源)
-- インストール済みのアプリの一覧と起動
+- インストール済みのアプリの一覧と起動 (Web UI には YouTube・Netflix・ABEMA・Prime Video を開くボタンもある)
+- YouTube の動画と Netflix の作品を、URL から開く
 - テレビで開いている入力欄への文字入力 (日本語も入る)
-- 上の操作をブラウザから行う Web UI
+- 上の操作をブラウザから行い、どの Fire TV につながっているかも見られる Web UI
 
-再生中の内容・前面のアプリ・スリープ中かどうかは、この操作用 API からは読めません。
+再生中の内容・前面のアプリ・音量の値・スリープ中かどうかは、この操作用 API からは読めません。
 
 > [!WARNING]
 > 認証はありません。LAN 内の誰でも操作できる前提で運用してください。
@@ -70,32 +71,39 @@ Fire TV を初期化したときなど、保存した token を受け付けな�
 
 ## 使い方
 
-| エンドポイント             | 内容                                                              | ペアリング |
-| -------------------------- | ----------------------------------------------------------------- | ---------- |
-| `GET /api/health`          | サーバーの生存の確認 (Fire TV には触れない)                       | 不要       |
-| `GET /api/device`          | Fire TV の名前と機種                                              | 不要       |
-| `GET /api/pairing`         | ペアリングの有無 (Fire TV には触れない)                           | 不要       |
-| `POST /api/pairing/start`  | PIN をテレビに出す                                                | 不要       |
-| `POST /api/pairing/verify` | PIN を渡してペアリングを終える                                    | 不要       |
-| `GET /api/status`          | OS とリモコンアプリ用サービスの版                                 | 要         |
-| `POST /api/key`            | ボタンを押す (`button`、押す回数 `repeat` は 1〜50 で省略時は 1)  | 要         |
-| `GET /api/apps`            | インストール済みのアプリの一覧                                    | 要         |
-| `POST /api/apps/launch`    | アプリを起動する (`app_id`)。スリープ中なら復帰させてから起動する | 要         |
-| `POST /api/keyboard`       | テレビで開いている入力欄に文字を入れる (`text`)                   | 要         |
+| エンドポイント             | 内容                                                                                   | ペアリング |
+| -------------------------- | -------------------------------------------------------------------------------------- | ---------- |
+| `GET /api/health`          | サーバーの生存の確認 (Fire TV には触れない)                                            | 不要       |
+| `GET /api/device`          | 接続先のアドレスと、Fire TV の名前・機種                                               | 不要       |
+| `GET /api/pairing`         | ペアリングの有無 (Fire TV には触れない)                                                | 不要       |
+| `POST /api/pairing/start`  | PIN をテレビに出す                                                                     | 不要       |
+| `POST /api/pairing/verify` | PIN を渡してペアリングを終える                                                         | 不要       |
+| `GET /api/status`          | OS とリモコンアプリ用サービスの版                                                      | 要         |
+| `POST /api/key`            | ボタンを押す (`button`、押す回数 `repeat` は 1〜50 で省略時は 1)                       | 要         |
+| `GET /api/apps`            | インストール済みのアプリの一覧                                                         | 要         |
+| `POST /api/apps/launch`    | アプリを起動する (`app_id`)。スリープ中なら復帰させてから起動する                      | 要         |
+| `POST /api/links/open`     | YouTube の動画か Netflix の作品の URL を開く (`url`)。スリープ中なら復帰させてから開く | 要         |
+| `POST /api/keyboard`       | テレビで開いている入力欄に文字を入れる (`text`)                                        | 要         |
 
 操作の成功の応答は 204 (本文なし) です。
 
 ```bash
 curl -X POST -H 'Content-Type: application/json' -d '{"button": "down", "repeat": 3}' http://127.0.0.1:8000/api/key
 curl -X POST -H 'Content-Type: application/json' -d '{"app_id": "com.netflix.ninja"}' http://127.0.0.1:8000/api/apps/launch
+curl -X POST -H 'Content-Type: application/json' -d '{"url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}' http://127.0.0.1:8000/api/links/open
 ```
+
+アプリの起動とリンクの 204 は、Fire TV が要求を受け付けたことだけを示します。インストールしていないアプリならテレビにインストールの画面が出て、Fire TV が知らない ID でも 204 になります。
+Prime Video は一覧に出ませんが、`com.amazon.avod` で起動できます。
+
+YouTube と Netflix のほかのアプリの作品や Web ページは、URL からは開けません。
 
 失敗は `{"detail": ...}` で返します。
 
 | status | 意味                                                                                                                                       |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | 409    | 今の状態では操作できない。`code` は `not_paired` (ペアリングが要る)・`pin_rejected` (PIN が違う)・`keyboard_closed` (入力欄が開いていない) |
-| 422    | 要求の形が誤っている                                                                                                                       |
+| 422    | 要求の形が誤っているか、`url` が YouTube の動画でも Netflix の作品でもない                                                                 |
 | 502    | Fire TV がエラーか、解釈できない応答を返した                                                                                               |
 | 504    | Fire TV に接続できないか、期限 (25 秒) までに終わらない。操作の途中なら、どこまで実行されたかは分からない                                  |
 

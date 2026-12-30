@@ -22,6 +22,7 @@ from firetv.errors import (
     FireTvNotPairedError,
     FireTvPinRejectedError,
 )
+from firetv.links import AppLink
 from firetv.models import App, RemoteKey, SystemStatus
 from firetv.token_store import TokenStore, is_token
 
@@ -152,11 +153,20 @@ class RemoteClient:
         return [app for app in apps if app.installed]
 
     async def launch_app(self, app_id: str) -> None:
-        """アプリを起動する。スリープ中の Fire TV は、起動せずに成功を返すので、先に復帰させる。"""
+        """
+        アプリを起動する。
+
+        インストールしていないアプリなら、Fire TV がインストールの画面を開く。Fire TV は、知らない ID にも成功を返す。
+        """
         async with self._operation():
-            await self._press(RemoteKey.WAKEUP)
-            await asyncio.sleep(_WAKE_SECONDS)
+            await self._wake()
             await self._command("POST", path=f"/v1/FireTV/app/{app_id}")
+
+    async def open_link(self, link: AppLink) -> None:
+        """動画や作品を、そのアプリで開く。"""
+        async with self._operation():
+            await self._wake()
+            await self._dial.open_link(link)
 
     @asynccontextmanager
     async def _operation(self) -> AsyncGenerator[None]:
@@ -168,6 +178,11 @@ class RemoteClient:
             raise FireTvConnectionError(
                 f"the Fire TV did not finish the operation within {_OPERATION_TIMEOUT_SECONDS} seconds"
             ) from err
+
+    async def _wake(self) -> None:
+        """スリープ中の Fire TV は、アプリを起動せずに成功を返すので、起動の前に復帰させる。"""
+        await self._press(RemoteKey.WAKEUP)
+        await asyncio.sleep(_WAKE_SECONDS)
 
     async def _press(self, key: RemoteKey) -> None:
         if key is RemoteKey.PLAY_PAUSE:

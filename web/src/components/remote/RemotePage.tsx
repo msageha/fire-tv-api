@@ -2,13 +2,15 @@ import { useCallback, useEffect } from "react";
 
 import { type DeviceDescription, getDevice, getPairing, type Pairing } from "@/api/generated";
 import { AppsPanel } from "@/components/remote/AppsPanel";
+import { DevicePanel } from "@/components/remote/DevicePanel";
 import { KeyPanel } from "@/components/remote/KeyPanel";
+import { LinkPanel } from "@/components/remote/LinkPanel";
 import { PairingPanel } from "@/components/remote/PairingPanel";
 import { TextPanel } from "@/components/remote/TextPanel";
-import { Disclosure, ErrorMessage } from "@/components/ui";
+import { Disclosure } from "@/components/ui";
 import { useQuery } from "@/hooks/useQuery";
 
-/** 開いたときに読むのは、テレビの画面にもスリープにも影響しない、Fire TV の名前とペアリングの有無だけにする。 */
+/** 開いたときに読むのは、テレビの画面にもスリープにも影響しない、Fire TV の接続先・名前・機種とペアリングの有無だけにする。 */
 export function RemotePage() {
   const device = useQuery<DeviceDescription>();
   const pairing = useQuery<Pairing>();
@@ -26,8 +28,11 @@ export function RemotePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <ErrorMessage message={pairing.error ?? device.error} />
-      <p className="min-h-7 text-neutral-600 dark:text-neutral-400">{device.data?.friendly_name}</p>
+      <DevicePanel
+        device={device.data}
+        paired={pairing.data?.paired === true}
+        error={pairing.error ?? device.error}
+      />
       {pairing.data?.paired === false ? <PairingPanel onPaired={reloadPairing} /> : null}
       {pairing.data?.paired === true ? (
         <>
@@ -36,6 +41,7 @@ export function RemotePage() {
             <KeyPanel />
             <div className="flex flex-col gap-4">
               <AppsPanel />
+              <LinkPanel />
               <TextPanel />
             </div>
           </div>
