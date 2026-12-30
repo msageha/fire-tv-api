@@ -241,7 +241,7 @@ def test_server_refuses_to_start_with_broken_token_file(tmp_path: Path) -> None:
     token_file = tmp_path / "token"
     token_file.write_text("do-not-leak\nthis", encoding="utf-8")
 
-    error = startup_error(api_settings(host="192.0.2.1", token_file=token_file))
+    error = startup_error(api_settings(token_file=token_file))
 
     assert str(token_file) in error
     assert "do-not-leak" not in error

@@ -22,6 +22,7 @@ from collections import defaultdict
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
+from email.message import Message
 from enum import Enum, auto
 from functools import cache
 from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
@@ -267,7 +268,7 @@ class FakeFireTv:
                 reply = device._receive(
                     port,
                     target=f"{self.command} {self.path}",
-                    headers=dict(self.headers.items()),
+                    headers=self.headers,
                     body=body,
                     client_port=self.client_address[1],
                 )
@@ -290,13 +291,11 @@ class FakeFireTv:
         port: int,
         *,
         target: str,
-        headers: Mapping[str, str],
+        headers: Message,
         body: bytes,
         client_port: int,
     ) -> Reply | Fault:
         received_at = time.monotonic()
-        # ヘッダの名前は大文字と小文字を区別しない。
-        headers = {name.lower(): value for name, value in headers.items()}
         content: object = None
         if body:
             content = json.loads(body) if port == REMOTE_PORT else body.decode()
@@ -325,9 +324,7 @@ class FakeFireTv:
             return Reply(404)
         return Reply(200, self.DESCRIPTION.encode())
 
-    def _dial(
-        self, target: str, *, headers: Mapping[str, str], params: object
-    ) -> Reply:
+    def _dial(self, target: str, *, headers: Message, params: object) -> Reply:
         match target:
             case "POST /apps/FireTVRemote":
                 if REMOTE_PORT not in self._servers:
@@ -338,7 +335,7 @@ class FakeFireTv:
                     self._service_start.start()
                 return Reply(201)
             case "POST /apps/YouTube":
-                if headers.get("origin") != "https://www.youtube.com":
+                if headers.get("Origin") != "https://www.youtube.com":
                     return Reply(403)
                 self._open("YouTube", params=str(params))
                 return Reply(201)
@@ -348,17 +345,15 @@ class FakeFireTv:
             case _:
                 return Reply(404)
 
-    def _remote(
-        self, target: str, *, headers: Mapping[str, str], body: object
-    ) -> Reply:
+    def _remote(self, target: str, *, headers: Message, body: object) -> Reply:
         if (
-            headers.get("x-api-key") != "0987654321"
-            or headers.get("content-type") != "application/json; charset=utf-8"
+            headers.get("X-Api-Key") != "0987654321"
+            or headers.get("Content-Type") != "application/json; charset=utf-8"
         ):
             return Reply(400)
         if target.startswith("POST /v1/FireTV/pin/"):
             return self._pair(target, body=body)
-        if headers.get("x-client-token") != self.token:
+        if headers.get("X-Client-Token") != self.token:
             return Reply(401)
         return self._operate(target, body=body)
 
@@ -392,15 +387,12 @@ class FakeFireTv:
                 self.asleep = False
             case _ if target.startswith("POST /v1/FireTV/app/"):
                 self._open(target.removeprefix("POST /v1/FireTV/app/"), params="")
-            case _ if not target.startswith(
-                (
-                    "POST /v1/FireTV?action=",
-                    "POST /v1/media?action=",
-                )
+            case _ if target.startswith(
+                ("POST /v1/FireTV?action=", "POST /v1/media?action=")
             ):
-                return Reply(400)
-            case _:
                 pass
+            case _:
+                return Reply(400)
         return _json_reply(reply)
 
     def _check_pin(self, pin: object) -> str:
@@ -453,8 +445,8 @@ API_COMMAND = [
 _STARTED = re.compile(r"Uvicorn running on (http://\S+)")
 
 
-def api_settings(*, host: str, token_file: Path) -> dict[str, str]:
-    """必須の設定だけを持つ、API サーバーの環境変数。"""
+def api_settings(*, token_file: Path, host: str = "192.0.2.1") -> dict[str, str]:
+    """必須の設定だけを持つ、API サーバーの環境変数。``host`` を省くと、どの機器にも届かない文書用のアドレス (RFC 5737) にする。"""
     return {"FIRE_TV_HOST": host, "TOKEN_FILE": str(token_file)}
 
 
@@ -508,7 +500,7 @@ def startup_error(settings: Mapping[str, str]) -> str:
         API_COMMAND,
         cwd=_PROJECT_ROOT,
         # coverage の変数を渡さない。起動に失敗するプロセスも main.py を import するので、計測すると、
-        # 起動した API サーバーの計測が欠けても mise run test の検査が気付かない。
+        # 起動した API サーバーの計測が欠けても合計が 0% にならず、pyproject.toml の fail_under で失敗しない。
         env=dict(settings),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,

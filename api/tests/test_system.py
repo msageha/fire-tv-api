@@ -6,9 +6,6 @@ import pytest
 
 from tests.harness import FakeFireTv, Stack, api_settings, run_api, startup_error
 
-# 文書用のアドレス (RFC 5737)。Fire TV に触れないことを確かめるテストが使う。
-UNUSED_HOST = "192.0.2.1"
-
 
 def test_health_and_pairing_state_are_answered_without_contacting_device(
     stack: Stack,
@@ -53,7 +50,7 @@ def test_server_refuses_to_start_with_invalid_settings(
     changes: dict[str, str | None], *, tmp_path: Path
 ) -> None:
     settings: dict[str, str | None] = {
-        **api_settings(host=UNUSED_HOST, token_file=tmp_path / "token"),
+        **api_settings(token_file=tmp_path / "token"),
         **changes,
     }
 
@@ -70,8 +67,6 @@ def test_server_refuses_to_start_when_token_cannot_be_saved(
     if mode is not None:
         directory.mkdir(mode)
 
-    error = startup_error(
-        api_settings(host=UNUSED_HOST, token_file=directory / "token")
-    )
+    error = startup_error(api_settings(token_file=directory / "token"))
 
     assert str(directory) in error

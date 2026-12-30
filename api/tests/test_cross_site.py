@@ -104,7 +104,7 @@ def test_localhost_is_accepted_without_settings(stack: Stack, *, host: str) -> N
 
 def test_only_names_in_allowed_hosts_are_accepted(tmp_path: Path) -> None:
     settings = {
-        **api_settings(host="192.0.2.1", token_file=tmp_path / "token"),
+        **api_settings(token_file=tmp_path / "token"),
         "ALLOWED_HOSTS": "firetv.local, fire-tv-api",
     }
     # ホスト名は大文字と小文字を区別しない (RFC 9110 4.2.3)。

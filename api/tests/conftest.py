@@ -20,7 +20,7 @@ settings.load_profile("e2e")
 
 def pytest_xdist_auto_num_workers() -> int:
     """worker ごとに fake を起動するので、fake に使えるアドレスより増やさない。"""
-    return min(len(LOOPBACK_ADDRESSES), os.process_cpu_count() or 1, 4)
+    return min(len(LOOPBACK_ADDRESSES), os.process_cpu_count() or 1)
 
 
 @pytest.fixture(scope="session")

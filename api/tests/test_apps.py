@@ -9,6 +9,7 @@ from tests.harness import Reply, Stack
 
 def test_only_installed_apps_are_listed_in_device_order(stack: Stack) -> None:
     stack.device.reset()
+    # 名前でも ID でも昇順にならない並びにする。
     stack.device.apps = [
         {
             "appId": "com.netflix.ninja",
@@ -18,7 +19,7 @@ def test_only_installed_apps_are_listed_in_device_order(stack: Stack) -> None:
             "isShortcutApp": False,
         },
         {"appId": "com.example.shop", "name": "未購入のアプリ", "isInstalled": False},
-        {"appId": "com.amazon.cloud9", "name": "Silk", "isInstalled": True},
+        {"appId": "com.amazon.cloud9", "name": "Amazon Silk", "isInstalled": True},
     ]
 
     response = stack.api.get("/api/apps")
@@ -30,7 +31,7 @@ def test_only_installed_apps_are_listed_in_device_order(stack: Stack) -> None:
             "name": "Netflix",
             "icon_url": "https://m.media-amazon.com/images/I/netflix.png",
         },
-        {"app_id": "com.amazon.cloud9", "name": "Silk", "icon_url": None},
+        {"app_id": "com.amazon.cloud9", "name": "Amazon Silk", "icon_url": None},
     ]
 
 

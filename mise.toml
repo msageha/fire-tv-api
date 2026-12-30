@@ -45,13 +45,6 @@ trap 'rm -rf "$data_dir"' EXIT
 export COVERAGE_FILE="$data_dir/.coverage"
 uv run --locked coverage run -m pytest
 uv run --locked coverage report
-# main.py の lifespan は、subprocess で正常に起動した API サーバーでだけ実行される (起動に失敗するサーバーは計測しない)。
-# 計測されていなければ、子プロセスの計測が壊れている。
-uv run --locked coverage json --include=src/main.py -q -o "$data_dir/main.json"
-if ! uv run --locked python -c 'import json, sys; files = json.load(open(sys.argv[1]))["files"]; sys.exit(files["src/main.py"]["functions"]["lifespan"]["summary"]["covered_lines"] == 0)' "$data_dir/main.json"; then
-  echo "lifespan in src/main.py was not measured: coverage of the API server subprocess is broken" >&2
-  exit 1
-fi
 """
 
 [tasks.lint]

@@ -3,9 +3,9 @@
 import pytest
 from hypothesis import given, strategies as st
 
-from tests.harness import Reply, Stack
+from tests.harness import REMOTE_PORT, DeviceRequest, Reply, Stack
 
-STATE = "GET /v1/FireTV/keyboard"
+STATE = DeviceRequest(REMOTE_PORT, "GET /v1/FireTV/keyboard")
 
 
 @given(text=st.text(max_size=1000), current=st.sampled_from(["", "前の文字"]))
@@ -39,6 +39,8 @@ def test_closed_field_is_conflict(stack: Stack) -> None:
     response = stack.api.post("/api/keyboard", json={"text": "a"})
 
     assert (response.status_code, response.json()["code"]) == (409, "keyboard_closed")
+    # 閉じていても文字の要求は成功を返すので、送ると失敗に気付けない。
+    assert stack.device.requests == [STATE]
 
 
 @pytest.mark.parametrize(
@@ -46,8 +48,9 @@ def test_closed_field_is_conflict(stack: Stack) -> None:
 )
 def test_unusable_field_state_is_bad_gateway(stack: Stack, *, reply: Reply) -> None:
     stack.device.reset()
-    stack.device.replies[STATE] = reply
+    stack.device.replies[STATE.target] = reply
 
     response = stack.api.post("/api/keyboard", json={"text": "a"})
 
     assert response.status_code == 502
+    assert stack.device.requests == [STATE]
