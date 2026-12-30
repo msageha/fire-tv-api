@@ -18,8 +18,9 @@ import sys
 import tempfile
 import threading
 import time
+from collections import defaultdict
 from collections.abc import Generator, Mapping
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from functools import cache
@@ -75,6 +76,8 @@ class DeviceRequest:
     body: object = None
     """操作用 API では JSON を解析した値、ほかでは文字列。本文が無ければ None。"""
     received_at: float = field(default=0, compare=False)
+    client_port: int = field(default=0, compare=False)
+    """接続元のポート。同じ接続で届いた要求どうしで等しい。"""
 
 
 @cache
@@ -119,8 +122,8 @@ class FakeFireTv:
     """
     1 台の Fire TV を模したサーバー群。
 
-    操作用 API は、docs/protocol.md の形式に合わない要求を 400、token の無い要求を 401 で断る。スリープ中は、
-    アプリの起動に成功を返すだけで起動しない。
+    操作用 API は、知らない path とヘッダの誤りを 400、token の無い要求を 401 で断る。ボタンの名前と引数は検査しないので、
+    テストが ``requests`` で確かめる。スリープ中は、アプリの起動に成功を返すだけで起動しない。
 
     テストは最初に ``reset`` を呼び、``replies`` (要求の target をキーにした、次からの応答) などの属性で状態を変える。
     """
@@ -139,6 +142,8 @@ class FakeFireTv:
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self._servers: dict[int, _Server] = {}
+        self._connections: dict[int, set[socket.socket]] = defaultdict(set)
+        self._service_start: threading.Timer | None = None
         self.address, self._claim = self._claim_address()
         self.reset()
 
@@ -151,6 +156,7 @@ class FakeFireTv:
 
     def reset(self) -> None:
         """記録と状態を最初に戻し、電源が入って操作用 API のサービスも動いている状態にする。"""
+        self._cancel_service_start()
         with self._lock:
             self.requests: list[DeviceRequest] = []
             self.replies: dict[str, Reply | Fault] = {}
@@ -170,12 +176,19 @@ class FakeFireTv:
 
     def power_off(self) -> None:
         """電源が切れたとき・深いスリープのときのように、すべてのポートを閉じる。"""
+        self._cancel_service_start()
         for port in list(self._servers):
             self._close(port)
 
     def stop_remote_service(self) -> None:
         """操作用 API のサービスが止まっているときのように、そのポートだけを閉じる。"""
         self._close(REMOTE_PORT)
+
+    def _cancel_service_start(self) -> None:
+        if self._service_start is not None:
+            self._service_start.cancel()
+            self._service_start.join()
+            self._service_start = None
 
     def _claim_address(self) -> tuple[str, socket.socket]:
         """ほかの fake が使っておらず、3 つのポートが空いているアドレスを確保し、待ち受けを始める。"""
@@ -196,8 +209,8 @@ class FakeFireTv:
                     return address, claim
             if time.monotonic() > deadline:
                 raise RuntimeError(
-                    f"ports {DIAL_PORT}, {REMOTE_PORT} and {DESCRIPTION_PORT} are in use on every loopback address: "
-                    "stop the process that listens on them"
+                    f"one of the ports {DIAL_PORT}, {REMOTE_PORT}, {_CLAIM_PORT} and {DESCRIPTION_PORT} is in use "
+                    "on every loopback address: stop the process that listens on it"
                 )
             time.sleep(0.2)
 
@@ -216,11 +229,33 @@ class FakeFireTv:
         if server is not None:
             server.shutdown()
             server.server_close()
+            # 待ち受けをやめても、つながったままの接続は残る。
+            for connection in list(self._connections[port]):
+                # 相手か handler が先に閉じた接続では失敗する。
+                with suppress(OSError):
+                    connection.shutdown(socket.SHUT_RDWR)
 
     def _handler(self, port: int) -> type[BaseHTTPRequestHandler]:
         device = self
+        connections = self._connections[port]
 
         class Handler(BaseHTTPRequestHandler):
+            # 操作用 API は、応答の後も接続を保ち、約 5 秒使われないと切る。
+            protocol_version = "HTTP/1.1"
+            timeout = 5
+            # ヘッダと本文を分けて書くので、Nagle のアルゴリズムがあると、本文が相手の ACK を待って遅れる。
+            disable_nagle_algorithm = True
+
+            @override
+            def setup(self) -> None:
+                super().setup()
+                connections.add(self.connection)
+
+            @override
+            def finish(self) -> None:
+                connections.discard(self.connection)
+                super().finish()
+
             def do_GET(self) -> None:
                 self._answer()
 
@@ -234,8 +269,10 @@ class FakeFireTv:
                     target=f"{self.command} {self.path}",
                     headers=dict(self.headers.items()),
                     body=body,
+                    client_port=self.client_address[1],
                 )
                 if isinstance(reply, Fault):
+                    self.close_connection = True
                     return
                 self.send_response(reply.status)
                 self.send_header("Content-Length", str(len(reply.body)))
@@ -249,7 +286,13 @@ class FakeFireTv:
         return Handler
 
     def _receive(
-        self, port: int, *, target: str, headers: Mapping[str, str], body: bytes
+        self,
+        port: int,
+        *,
+        target: str,
+        headers: Mapping[str, str],
+        body: bytes,
+        client_port: int,
     ) -> Reply | Fault:
         received_at = time.monotonic()
         # ヘッダの名前は大文字と小文字を区別しない。
@@ -258,7 +301,9 @@ class FakeFireTv:
         if body:
             content = json.loads(body) if port == REMOTE_PORT else body.decode()
         with self._lock:
-            self.requests.append(DeviceRequest(port, target, content, received_at))
+            self.requests.append(
+                DeviceRequest(port, target, content, received_at, client_port)
+            )
             self._in_flight += 1
             self.max_in_flight = max(self.max_in_flight, self._in_flight)
         try:
@@ -286,10 +331,11 @@ class FakeFireTv:
         match target:
             case "POST /apps/FireTVRemote":
                 if REMOTE_PORT not in self._servers:
-                    # 起動を受け付けてから port が開くまで、少しかかる。
-                    threading.Timer(
-                        0.5, lambda: self._listen(REMOTE_PORT, address=self.address)
-                    ).start()
+                    # port が開くのは、起動を受け付けた数秒後になる。
+                    self._service_start = threading.Timer(
+                        2, lambda: self._listen(REMOTE_PORT, address=self.address)
+                    )
+                    self._service_start.start()
                 return Reply(201)
             case "POST /apps/YouTube":
                 if headers.get("origin") != "https://www.youtube.com":
@@ -420,7 +466,7 @@ def run_api(settings: Mapping[str, str], *, log_path: Path) -> Generator[httpx.C
             API_COMMAND,
             cwd=_PROJECT_ROOT,
             env=env | dict(settings),
-            stdout=subprocess.DEVNULL,
+            stdout=log,
             stderr=log,
         )
     try:
@@ -455,21 +501,22 @@ def _stop(process: subprocess.Popen[bytes]) -> None:
 
 
 def startup_error(settings: Mapping[str, str]) -> str:
-    """起動に失敗するはずの設定で API サーバーを起動し、出力したエラーを返す。"""
+    """起動に失敗するはずの設定で API サーバーを起動し、その出力を返す。"""
     result = subprocess.run(  # noqa: S603 - 引数は固定値と sys.executable だけ
         API_COMMAND,
         cwd=_PROJECT_ROOT,
         # coverage の変数を渡さない。起動に失敗するプロセスも main.py を import するので、計測すると、
         # 起動した API サーバーの計測が欠けても mise run test の検査が気付かない。
         env=dict(settings),
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
         encoding="utf-8",
         timeout=30,
         check=False,
     )
     assert result.returncode != 0
-    assert _STARTED.search(result.stderr) is None
-    return result.stderr
+    assert _STARTED.search(result.stdout) is None
+    return result.stdout
 
 
 def pair(api: httpx.Client) -> None:

@@ -1,6 +1,7 @@
 """Fire TV との接続: サービスの起動、応答しない Fire TV、操作の期限。"""
 
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from tests.harness import DIAL_PORT, REMOTE_PORT, DeviceRequest, Fault, Reply, Stack
 
@@ -61,17 +62,39 @@ def test_unreachable_device_is_gateway_timeout(stack: Stack) -> None:
     }
 
 
-def test_operation_is_stopped_at_deadline(stack: Stack) -> None:
+def test_idle_connection_is_not_reused(stack: Stack) -> None:
+    """Fire TV が使っていない接続を切る瞬間に送ると、ボタンが届いたか分からなくなる。"""
+    stack.device.reset()
+
+    before = stack.api.post("/api/key", json={"button": "home", "repeat": 2})
+    # 2 秒使わなかった接続を捨てる (docs/protocol.md)。
+    time.sleep(2.2)
+    after = stack.api.post("/api/key", json={"button": "home"})
+
+    assert (before.status_code, after.status_code) == (204, 204)
+    first, second, third = (request.client_port for request in stack.device.requests)
+    assert first == second != third
+
+
+def test_operations_are_stopped_at_deadline_including_wait(stack: Stack) -> None:
     stack.device.reset()
     stack.device.reply_seconds = 0.9
     started_at = time.monotonic()
 
-    # 50 回押し終わるまでには 45 秒かかる。
-    response = stack.api.post("/api/key", json={"button": "down", "repeat": 50})
+    # 1 つの操作だけでも、50 回押し終わるまでには 45 秒かかる。もう 1 つは、その間ずっと順番を待つ。
+    with ThreadPoolExecutor() as pool:
+        responses = list(
+            pool.map(
+                lambda button: stack.api.post(
+                    "/api/key", json={"button": button, "repeat": 50}
+                ),
+                ["up", "down"],
+            )
+        )
 
     elapsed = time.monotonic() - started_at
     presses = len(stack.device.requests)
-    assert response.status_code == 504
+    assert [response.status_code for response in responses] == [504, 504]
     # web UI は 30 秒で応答を待つのをやめる。
     assert 25 <= elapsed < 30
     # 打ち切った操作の残りを、後から送らない。

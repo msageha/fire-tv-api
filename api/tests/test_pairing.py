@@ -39,26 +39,25 @@ def _api(device: FakeFireTv, *, directory: Path) -> Generator[httpx.Client]:
         yield api
 
 
-def _is_paired(api: httpx.Client) -> bool:
-    state: object = api.get("/api/pairing").json()
-    return state == {"paired": True}
+def _pairing(api: httpx.Client) -> object:
+    return api.get("/api/pairing").json()
 
 
 def test_pairing_is_kept_after_restart(device: FakeFireTv, *, tmp_path: Path) -> None:
     device.reset()
 
     with _api(device, directory=tmp_path) as api:
-        assert not _is_paired(api)
+        assert _pairing(api) == {"paired": False}
 
         assert api.post("/api/pairing/start").status_code == 204
         assert device.pin_shown_for == "fire-tv-api"
 
         pair(api)
-        assert _is_paired(api)
+        assert _pairing(api) == {"paired": True}
         assert api.get("/api/status").status_code == 200
 
     with _api(device, directory=tmp_path) as api:
-        assert _is_paired(api)
+        assert _pairing(api) == {"paired": True}
         assert api.get("/api/status").status_code == 200
 
 
@@ -97,7 +96,7 @@ def test_wrong_pin_is_conflict(device: FakeFireTv, *, tmp_path: Path) -> None:
         response = api.post("/api/pairing/verify", json={"pin": "9999"})
 
         assert (response.status_code, response.json()["code"]) == (409, "pin_rejected")
-        assert not _is_paired(api)
+        assert _pairing(api) == {"paired": False}
 
 
 def test_pairing_waits_until_device_issues_token(
@@ -153,6 +152,16 @@ def test_operations_need_pairing(device: FakeFireTv, *, tmp_path: Path) -> None:
         path: (response.status_code, response.json()["code"])
         for path, response in responses.items()
     } == {path: (409, "not_paired") for _, path, _ in OPERATIONS}
+    assert device.requests == []
+
+
+def test_device_can_be_identified_before_pairing(
+    device: FakeFireTv, *, tmp_path: Path
+) -> None:
+    device.reset()
+
+    with _api(device, directory=tmp_path) as api:
+        assert api.get("/api/device").status_code == 200
 
 
 @pytest.mark.parametrize("status", [401, 403])
@@ -163,6 +172,8 @@ def test_token_rejected_by_device_is_conflict(stack: Stack, *, status: int) -> N
     response = stack.api.get("/api/status")
 
     assert (response.status_code, response.json()["code"]) == (409, "not_paired")
+    # token を保存しているかだけを返す (OpenAPI の paired の説明)。
+    assert _pairing(stack.api) == {"paired": True}
 
 
 @pytest.mark.parametrize(
@@ -187,7 +198,7 @@ def test_unusable_reply_to_pin_is_bad_gateway(
         response = api.post("/api/pairing/verify", json={"pin": device.PIN})
 
         assert response.status_code == 502
-        assert not _is_paired(api)
+        assert _pairing(api) == {"paired": False}
 
     assert "secret" not in response.text
     assert "secret" not in (tmp_path / "uvicorn.log").read_text(encoding="utf-8")

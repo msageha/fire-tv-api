@@ -23,15 +23,17 @@ def test_health_and_pairing_state_are_answered_without_contacting_device(
     assert stack.device.requests == []
 
 
-def test_server_starts_with_only_required_settings(
+def test_server_starts_with_only_required_settings_without_contacting_device(
     device: FakeFireTv, *, tmp_path: Path
 ) -> None:
     # 下の起動の失敗が、それぞれの設定によることの対照にもなる。
     device.reset()
-    settings = api_settings(host=UNUSED_HOST, token_file=tmp_path / "token")
+    settings = api_settings(host=device.address, token_file=tmp_path / "token")
 
     with run_api(settings, log_path=tmp_path / "log") as api:
         assert api.get("/api/health").status_code == 200
+
+    assert device.requests == []
 
 
 @pytest.mark.parametrize(

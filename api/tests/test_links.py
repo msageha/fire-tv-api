@@ -73,8 +73,8 @@ def test_unsupported_link_is_rejected(stack: Stack, *, url: str) -> None:
     | st.builds(
         "https://{}{}".format,
         st.text(max_size=30) | st.sampled_from(["www.youtube.com/", "youtu.be/"]),
-        # どのアプリの ID にもならないよう、ID に使わない文字で終える。
-        st.text(max_size=30).map("{}!".format),
+        # path が、どのアプリの ID にも使わない文字で終わるようにする。
+        st.text(st.characters(exclude_characters="?#"), max_size=30).map("{}!".format),
     )
 )
 def test_any_other_text_is_rejected(stack: Stack, *, url: str) -> None:

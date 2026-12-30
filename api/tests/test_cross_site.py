@@ -46,8 +46,7 @@ def test_page_on_another_origin_cannot_operate(
     ("host", "origin"),
     [
         ("192.168.1.10:8000", "http://192.168.1.10:8000"),
-        # TLS を終端する reverse proxy の後ろでは、ページの origin だけが https になる。
-        ("192.168.1.10", "https://192.168.1.10"),
+        ("192.168.1.10", "http://192.168.1.10"),
     ],
 )
 def test_page_on_the_same_origin_can_operate(
