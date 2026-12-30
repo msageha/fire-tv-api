@@ -132,6 +132,13 @@ Docker イメージは UID 65532 で動くので、`/data` には、その UID �
 
 コードの構成・検査・CI・リポジトリ設定は [docs/development.md](docs/development.md) にあります。タスクは `mise run <task>` で実行します。
 
+## 免責 / Disclaimer
+
+本プロジェクトは **Amazon 非公式**で、Amazon.com, Inc. とその関連会社とは関係ありません。
+
+- 自分が管理する機器にだけ使ってください。
+- 本ソフトウェアは現状有姿 (AS IS) で提供し、いかなる保証もありません。
+
 ## ライセンス
 
 [AGPL-3.0](LICENSE)

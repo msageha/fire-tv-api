@@ -41,7 +41,7 @@ flowchart TB
     api --> firetv
 ```
 
-`api` → `firetv` の向き、`api`・`firetv` が `main` と `settings` を import しないこと、fastapi・starlette を直接 import できるのが `api` だけであることは、`mise run lint` が `api/pyproject.toml` の `[tool.importlinter]` に従って検査します。`main.py` 自身の import は検査されません。
+`api` → `firetv` の向きと各パッケージの中の層の向き (上の層は間の層を飛ばして下の層を import してもよい)、`api`・`firetv` が `main` と `settings` を import しないこと、fastapi・starlette を直接 import できるのは `api`、httpx は `firetv.dial` と `firetv.remote` だけで、`api`・`firetv` が pydantic_settings を import しないことは、`mise run lint` が `api/pyproject.toml` の `[tool.importlinter]` に従って検査します。`main.py` と `settings.py` 自身の import は検査されません。`api`・`firetv` の直下にモジュールを足したら、`[tool.importlinter]` の `exhaustive = true` の契約の `layers` にも足します (足さないと検査が失敗する)。
 
 Fire TV と通信する経路を足すとき (操作用 API では得られない情報や操作のために ADB を使う等) は、`firetv/` に、使う通信の方式ごとのモジュールとして足します。
 
