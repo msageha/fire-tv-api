@@ -25,7 +25,8 @@ Python を扱う mise task (`dev`・`lint`・`format`・`clean`) は mise が `a
 - commit message は Conventional Commits (`type(scope): subject`)。commit-msg hook の commitlint (prek が `language: node` の隔離環境に入れ、規則は `.config/commitlint.config.mjs`) が検査し、CI の `pr-title / pr-title` が PR タイトルを同じ規則で検査する。
 - python は ruff (format / lint)・ty・import-linter、Web UI (ts / tsx / astro / css) は biome と astro check、json / yaml / markdown / toml / Dockerfile は dprint で検査・整形する。手で整えず、`mise run format` (python)・`mise run format-web` (Web UI)・`mise run pre-commit` (全種類) に任せる。
 - lint の指摘は原因を直し、設定 (規則・severity・hook の option) を緩めて通さない。直せない誤検知だけを、理由を添えて最小の範囲で除外する。
-  - python: 該当行に規則名付きの `# noqa: <code>`・`# ty: ignore[<rule>]` (`# type: ignore` は無効)。
+  - python: 該当行に `# noqa: <code>`・`# ty: ignore[<rule>]` (`# type: ignore` は無効)。ruff の診断に出るのは規則の名前だけなので、code は `mise exec uv -- uv run --locked --project api ruff rule <name>` で調べる。ruff の同じ規則を同じ理由でファイルの何か所も外すなら、`pyproject.toml` の `per-file-ignores`。
+  - biome: 該当行の前に `biome-ignore lint/<group>/<rule>: <理由>` のコメント。`web/` 全体に当てはまる理由なら `web/biome.jsonc` で規則を外す。
   - hadolint: `.hadolint.yaml` の `ignored` (Dockerfile 内の `# hadolint ignore=` は無効)。Dockerfile の `LABEL` を足すときは `.hadolint.yaml` の `label-schema` にも足す。
   - typos: `typos.toml`。
   - arbitre・zizmor: 指摘は workflow を直して解消し、直せない誤検知だけを理由を添えた ignore コメントか `.github/arbitre.yaml` で除外する。
