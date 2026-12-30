@@ -134,10 +134,10 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "api・firetv は FastAPI 層の組み立て (main) と環境変数の設定 (settings) に依存しない"
+name = "api・firetv は FastAPI 層の組み立て (main) と環境変数の設定 (settings・pydantic_settings) に依存しない"
 type = "forbidden"
 source_modules = ["api", "firetv"]
-forbidden_modules = ["main", "settings"]
+forbidden_modules = ["main", "settings", "pydantic_settings"]
 
 [[tool.importlinter.contracts]]
 name = "api の層は routes・web から schemas へ一方向に依存する"
@@ -172,12 +172,6 @@ name = "HTTP client を直接 import するのは firetv.dial と firetv.remote 
 type = "protected"
 protected_modules = ["httpx"]
 allowed_importers = ["firetv.dial", "firetv.remote"]
-
-[[tool.importlinter.contracts]]
-name = "環境変数の読み込みは root の外の settings だけが行う"
-type = "forbidden"
-source_modules = ["api", "firetv"]
-forbidden_modules = ["pydantic_settings"]
 
 [tool.ty.environment]
 root = ["./src", "."]

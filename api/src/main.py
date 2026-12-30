@@ -1,4 +1,4 @@
-"""FastAPI アプリ。Fire TV のクライアントの生成と破棄、別のサイトのページからの操作の拒否、firetv の例外から HTTP status への変換、web UI の配信を行う。"""
+"""FastAPI アプリ。Fire TV のクライアントの生成と破棄、別のサイトのページからの操作の拒否、例外から HTTP の応答への変換、web UI の配信を行う。"""
 
 import ipaddress
 from collections.abc import AsyncGenerator, Awaitable, Callable
