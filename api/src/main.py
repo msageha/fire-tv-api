@@ -1,4 +1,4 @@
-"""FastAPI アプリ。Fire TV のクライアントの生成と破棄、別のサイトのページからの操作の拒否、firetv の例外から HTTP status への変換、web UI の配信を行う。"""
+"""FastAPI アプリ。Fire TV のクライアントの生成と破棄、別のサイトのページからの操作の拒否、例外から HTTP の応答への変換、web UI の配信を行う。"""
 
 import ipaddress
 from collections.abc import AsyncGenerator, Awaitable, Callable
@@ -7,6 +7,8 @@ from urllib.parse import urlsplit
 
 import httpx
 from fastapi import FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
@@ -136,6 +138,22 @@ async def add_security_headers(  # noqa: PLR0917 - Starlette が位置引数で�
     response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(
+    _request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    # 既定の応答は各エラーに入力値を付けるが、NaN や孤立した surrogate のように JSON の応答に
+    # 書けない値では応答の生成が失敗して 500 になるので除く。
+    errors = [
+        {key: value for key, value in error.items() if key != "input"}
+        for error in exc.errors()
+    ]
+    return JSONResponse(
+        {"detail": jsonable_encoder(errors)},
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+    )
 
 
 @app.exception_handler(FireTvNotPairedError)

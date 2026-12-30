@@ -29,7 +29,7 @@ Python を扱う mise task (`dev`・`lint`・`format`・`clean`) は mise が `a
   - hadolint: `.hadolint.yaml` の `ignored` (Dockerfile 内の `# hadolint ignore=` は無効)。Dockerfile の `LABEL` を足すときは `.hadolint.yaml` の `label-schema` にも足す。
   - typos: `typos.toml`。
   - arbitre・zizmor: 指摘は workflow を直して解消し、直せない誤検知だけを理由を添えた ignore コメントか `.github/arbitre.yaml` で除外する。
-- `src/` の下は `api` (FastAPI 層)・`firetv` (Fire TV との通信)・`main.py`・`settings.py` をトップレベルの名前で import する (`src.` は付けない)。層の依存は `pyproject.toml` の `[tool.importlinter]` が検査する。`api` → `firetv` の向きにだけ依存し、`api`・`firetv` は `main` と `settings` を import しない。fastapi・starlette は `api` (と検査の外の `main`) だけが直接 import できる。
+- `src/` の下は `api` (FastAPI 層)・`firetv` (Fire TV との通信)・`main.py`・`settings.py` をトップレベルの名前で import する (`src.` は付けない)。層の依存は `pyproject.toml` の `[tool.importlinter]` が検査する (`main.py`・`settings.py` 自身の import は対象外)。`api` → `firetv` の向きにだけ依存し、`api`・`firetv` は `main`・`settings`・`pydantic_settings` を import しない。fastapi・starlette を直接 import できるのは `api`、httpx は `firetv.dial` と `firetv.remote` だけ。`api`・`firetv` の中の層は契約の `layers` を見る。直下にモジュールを足したら、`exhaustive = true` の契約の `layers` にも足す (足さないと lint-imports が失敗する)。
 - `.gitignore` はホワイトリスト方式。新しいファイルを追跡するときは対応する `!` の行を追記する。
 - ツールは `mise.toml` に exact version で pin し、変更したら `mise lock` で `mise.lock` を追従させる。`Dockerfile` は node・pnpm・uv を `mise.lock` から入れるので、版は `mise.toml` だけで決まる。Python の依存は `pyproject.toml` と `uv.lock` で固定し、`uv run --locked` で実行する。Python 本体の minor は `.python-version` で固定し、Renovate の対象外。
 - Web UI の依存は `web/package.json` と `web/pnpm-lock.yaml` で固定し、`web/pnpm-workspace.yaml` の `minimumReleaseAge` で公開から 7 日未満の版を入れない。

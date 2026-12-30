@@ -122,7 +122,7 @@ ban-relative-imports = "all"
 [tool.importlinter]
 # src 直下の main.py と settings.py は package ではないので root にできない。これらへの依存は、root の外のモジュールとして forbidden 契約で検査する。
 root_packages = ["api", "firetv"]
-# 外部パッケージ (fastapi・starlette) の直接の import も、protected 契約で検査する。
+# 外部パッケージ (fastapi・starlette・httpx・pydantic_settings) の直接の import も、protected・forbidden 契約で検査する。
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -134,16 +134,44 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "api・firetv は FastAPI 層の組み立て (main) と環境変数の設定 (settings) に依存しない"
+name = "api・firetv は FastAPI 層の組み立て (main) と環境変数の設定 (settings・pydantic_settings) に依存しない"
 type = "forbidden"
 source_modules = ["api", "firetv"]
-forbidden_modules = ["main", "settings"]
+forbidden_modules = ["main", "settings", "pydantic_settings"]
+
+[[tool.importlinter.contracts]]
+name = "api の層は routes・web から schemas へ一方向に依存する"
+type = "layers"
+containers = ["api"]
+layers = [
+  "routes | web",
+  "schemas",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "firetv の層は remote から dial・token_store、links、errors・models へ一方向に依存する"
+type = "layers"
+containers = ["firetv"]
+layers = [
+  "remote",
+  "dial | token_store",
+  "links",
+  "errors | models",
+]
+exhaustive = true
 
 [[tool.importlinter.contracts]]
 name = "HTTP の framework を直接 import するのは api だけ (root の外の main は対象外)"
 type = "protected"
 protected_modules = ["fastapi", "starlette"]
 allowed_importers = ["api"]
+
+[[tool.importlinter.contracts]]
+name = "HTTP client を直接 import するのは firetv.dial と firetv.remote だけ (root の外の main は対象外)"
+type = "protected"
+protected_modules = ["httpx"]
+allowed_importers = ["firetv.dial", "firetv.remote"]
 
 [tool.ty.environment]
 root = ["./src", "."]
