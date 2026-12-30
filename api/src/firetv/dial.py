@@ -1,6 +1,7 @@
 """DIAL (アプリの起動用の公開の仕様) のクライアント。ペアリングは要らない。"""
 
-import xml.etree.ElementTree as ET
+# etree は外部のエンティティを読み込まず、Python が使う expat は、入れ子のエンティティの展開 (billion laughs) を途中で打ち切る。
+import xml.etree.ElementTree as ET  # noqa: S405
 
 import httpx
 

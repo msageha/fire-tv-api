@@ -236,10 +236,10 @@ class RemoteClient:
             raise FireTvConnectionError(
                 f"no reply from the Fire TV to {method} {path}: {err!r}"
             ) from err
-        if token is not None and response.status_code in (
+        if token is not None and response.status_code in {
             httpx.codes.UNAUTHORIZED,
             httpx.codes.FORBIDDEN,
-        ):
+        }:
             raise FireTvNotPairedError("the Fire TV did not accept the token")
         if not response.is_success:
             raise FireTvError(

@@ -41,6 +41,8 @@ src = ["src"]
 line-ending = "lf"
 
 [tool.ruff.lint]
+# select の規則群に含まれる、試験中 (preview) の規則も有効にする。
+preview = true
 # 例外メッセージは raise する箇所で URL やデバイスの応答を埋め込んで組み立て、HTTP の detail にそのまま出す。
 # そのため、メッセージを例外クラスへ移させる TRY003 と、raise の前に中間変数を挟ませる EM は採らない。
 select = [
@@ -52,8 +54,8 @@ select = [
   "BLE",
   "C4",
   "C90",
-  # 複数行の docstring は、開く """ と閉じる """ をそれぞれ独立した行に置く。D のほかの規則 (docstring の有無など) は採らない。
-  "D209",
+  "D",
+  # 複数行の docstring は、開く """ を独立した行に置く。convention の google が外す規則なので、個別に指定する。
   "D213",
   "DTZ",
   "E",
@@ -90,6 +92,7 @@ select = [
   "SLOT",
   "T10",
   "T20",
+  "TC",
   "TD",
   "TID",
   "TRY",
@@ -98,10 +101,31 @@ select = [
   "YTT",
 ]
 ignore = [
+  # docstring は、シグネチャから読めない契約があるときだけ書く。
+  "D1",
+  # D213 と両立しない。
+  "D212",
+  # docstring は日本語で書くので、先頭の識別子を大文字にすることと、文末の "." は求めない。
+  "D403",
+  "D415",
   # 折り返せない日本語の説明文があるので、行長は formatter の整形だけに任せる。
   "E501",
+  # 規則は名前ではなく code で指定し、行の抑制は `ruff: ignore` ではなく noqa で書く。
+  "RUF105",
+  "RUF201",
+  # FastAPI と pydantic は型注釈を実行時に読むので、注釈だけに使う import も TYPE_CHECKING の下へ移さない。
+  "TC001",
+  "TC002",
+  "TC003",
   "TRY003",
 ]
+
+[tool.ruff.lint.per-file-ignores]
+# FastAPI は async でない endpoint と exception handler を thread pool で動かすので、await が無くても async で書く。
+"src/main.py" = ["RUF029"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
 
 [tool.ruff.lint.pylint]
 # 2 引数以上の関数を keyword-only で書かせる。
@@ -182,6 +206,8 @@ python-platform = "linux"
 respect-type-ignore-comments = false
 strict-equality-semantics = true
 strict-generic-narrowing = true
+# 型注釈の無いライブラリの関数も、戻り値の型を本体から推論し、その値の使い方を検査する。
+return-type-inference = "always"
 
 [tool.ty.rules]
 # 既定で無効や warning の規則も含め、全規則を error にする。

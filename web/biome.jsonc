@@ -36,7 +36,7 @@
       },
       "complexity": {
         "preset": "all",
-        // tsconfig (astro の strictest) の noPropertyAccessFromIndexSignature は、index signature の型の項目を ["key"] で読ませる。
+        // tsconfig の noPropertyAccessFromIndexSignature は、index signature の型の項目を ["key"] で読ませる。
         // このルールは逆に .key を求めるので、型検査に合わせて外す。
         "useLiteralKeys": "off",
         // JSX で画面を組み立てる関数は長くなる。行数で機械的に分割すると、画面の構造を追いにくくなる。
@@ -46,6 +46,18 @@
         "preset": "all",
         // import は Vite と TypeScript が拡張子なしで解決する。
         "useImportExtensions": "off"
+      },
+      // 試験中 (nursery) のグループは preset で一括して有効にできない。型検査と安定版のルールが見逃す誤りを検出するものを選ぶ。
+      "nursery": {
+        "noBaseToString": "on",
+        "noInvalidFetchOptions": "on",
+        "noMisusedPromises": "on",
+        "noMisusedSpread": "on",
+        "noUnsafeMemberAccess": "on",
+        "noUnsafeTypeAssertion": "on",
+        "useAwaitThenable": "on",
+        "useExhaustiveSwitchCases": "on",
+        "usePromiseRejectErrors": "on"
       },
       "performance": {
         "preset": "all",
