@@ -19,6 +19,7 @@ from firetv.errors import (
     FireTvKeyboardClosedError,
     FireTvNotPairedError,
     FireTvPinRejectedError,
+    FireTvUnsupportedLinkError,
 )
 from firetv.remote import RemoteClient
 from firetv.token_store import TokenStore
@@ -157,6 +158,21 @@ async def keyboard_closed(
     _request: Request, exc: FireTvKeyboardClosedError
 ) -> JSONResponse:
     return _conflict(Conflict(detail=str(exc), code="keyboard_closed"))
+
+
+@app.exception_handler(FireTvUnsupportedLinkError)
+async def unsupported_link(
+    _request: Request, exc: FireTvUnsupportedLinkError
+) -> JSONResponse:
+    # OpenAPI が 422 に示す、FastAPI の入力の検証の失敗と同じ形で返す。
+    return JSONResponse(
+        {
+            "detail": [
+                {"type": "unsupported_link", "loc": ["body", "url"], "msg": str(exc)}
+            ]
+        },
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+    )
 
 
 def _conflict(content: Conflict) -> JSONResponse:

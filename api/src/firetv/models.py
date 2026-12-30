@@ -32,8 +32,12 @@ class RemoteKey(StrEnum):
 
 
 class DeviceDescription(BaseModel):
-    """Fire TV が LAN に公開している自己紹介。ペアリングなしで読める。"""
+    """接続先と、その Fire TV が LAN に公開している自己紹介。ペアリングなしで読める。"""
 
+    host: str = Field(
+        description="接続先の IP アドレスかホスト名 (`FIRE_TV_HOST`)",
+        examples=["192.168.1.20"],
+    )
     friendly_name: str = Field(
         description="Fire TV に付けた名前", examples=["リビングの Fire TV"]
     )

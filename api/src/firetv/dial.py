@@ -5,6 +5,7 @@ import xml.etree.ElementTree as ET
 import httpx
 
 from firetv.errors import FireTvConnectionError, FireTvError
+from firetv.links import AppLink
 from firetv.models import DeviceDescription
 
 _DIAL_PORT = 8009
@@ -28,6 +29,7 @@ class DialClient:
         if device is None:
             raise FireTvError("device description has no device element")
         return DeviceDescription(
+            host=self._host,
             friendly_name=device.findtext(f"{_UPNP}friendlyName", ""),
             model_name=device.findtext(f"{_UPNP}modelName", ""),
             udn=device.findtext(f"{_UPNP}UDN", ""),
@@ -39,9 +41,30 @@ class DialClient:
             "POST", url=f"http://{self._host}:{_DIAL_PORT}/apps/FireTVRemote"
         )
 
-    async def _send(self, method: str, *, url: str) -> httpx.Response:
+    async def open_link(self, link: AppLink) -> None:
+        """アプリを起動し、動画や作品を開かせる。アプリが開けたかは、応答からは分からない。"""
+        headers = {"Content-Type": "text/plain; charset=utf-8"}
+        if link.origin is not None:
+            headers["Origin"] = link.origin
+        await self._send(
+            "POST",
+            url=f"http://{self._host}:{_DIAL_PORT}/apps/{link.app}",
+            headers=headers,
+            content=link.params,
+        )
+
+    async def _send(
+        self,
+        method: str,
+        *,
+        url: str,
+        headers: dict[str, str] | None = None,
+        content: str | None = None,
+    ) -> httpx.Response:
         try:
-            response = await self._http.request(method, url)
+            response = await self._http.request(
+                method, url, headers=headers, content=content
+            )
         except httpx.HTTPError as err:
             raise FireTvConnectionError(
                 f"cannot reach the Fire TV at {url}: {err!r}"

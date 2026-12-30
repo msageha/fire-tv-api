@@ -13,7 +13,8 @@ api/
   .python-version
   src/
     firetv/      Fire TV と通信するクライアント (FastAPI に依存しない)
-      dial.py         機種の照会と、操作用 API のサービスの起動 (8009・60000 番)
+      dial.py         機種の照会、操作用 API のサービスの起動、動画や作品を指定したアプリの起動 (8009・60000 番)
+      links.py        動画や作品の URL から、アプリに渡す値への変換
       remote.py       操作用 API (8080 番) でのペアリングと操作
       token_store.py  ペアリングで受け取った token の保存
       models.py       ボタンの種類と、Fire TV が返すデータ

@@ -51,3 +51,11 @@ class LaunchRequest(BaseModel):
         description="アプリの ID (`GET /api/apps` の app_id)",
         examples=["com.netflix.ninja"],
     )
+
+
+class LinkRequest(BaseModel):
+    url: str = Field(
+        max_length=2000,
+        description="YouTube の動画か Netflix の作品の URL",
+        examples=["https://www.youtube.com/watch?v=aqz-KE-bpKQ"],
+    )
