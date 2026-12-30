@@ -244,7 +244,7 @@ pnpm --dir web install --frozen-lockfile
 
 [env]
 # 接続先の Fire TV。変えるときは git 管理外の mise.local.toml の [env] に書く (mise の [env] はシェルの同名の変数より優先される)。
-FIRE_TV_HOST = "172.16.2.141"
+FIRE_TV_HOST = "172.16.2.161"
 # mise run dev がペアリングの token を保存するファイル。
 TOKEN_FILE = "{{config_root}}/tmp/token"
 # astro は既定で、利用状況を telemetry.astro.build へ送る。
