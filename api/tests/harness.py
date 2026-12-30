@@ -437,6 +437,8 @@ class Stack:
 
 API_COMMAND = [
     sys.executable,
+    # uvicorn は signal で終わるので、バッファに残った標準出力は書き出されない。
+    "-u",
     "-m",
     "uvicorn",
     "main:app",

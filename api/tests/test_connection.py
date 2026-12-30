@@ -3,6 +3,8 @@
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import httpx
+
 from tests.harness import DIAL_PORT, REMOTE_PORT, DeviceRequest, Fault, Reply, Stack
 
 HOME = "POST /v1/FireTV?action=home"
@@ -79,24 +81,23 @@ def test_idle_connection_is_not_reused(stack: Stack) -> None:
 def test_operations_are_stopped_at_deadline_including_wait(stack: Stack) -> None:
     stack.device.reset()
     stack.device.reply_seconds = 0.9
-    started_at = time.monotonic()
 
-    # 1 つの操作だけでも、50 回押し終わるまでには 45 秒かかる。もう 1 つは、その間ずっと順番を待つ。
+    def press_50_times(button: str) -> httpx.Response:
+        # 応答を待ちながら押し終わるまでには、45 秒かかる。
+        return stack.api.post("/api/key", json={"button": button, "repeat": 50})
+
     with ThreadPoolExecutor() as pool:
-        responses = list(
-            pool.map(
-                lambda button: stack.api.post(
-                    "/api/key", json={"button": button, "repeat": 50}
-                ),
-                ["up", "down"],
-            )
-        )
+        running = pool.submit(press_50_times, "up")
+        # 後の操作は、先の操作が打ち切られるまで順番を待つ。その後に押した 1 回目の応答を待つ間に期限が来るよう、遅らせて始める。
+        time.sleep(0.45)
+        waiting = pool.submit(press_50_times, "down")
+        responses = [running.result(), waiting.result()]
 
-    elapsed = time.monotonic() - started_at
     presses = len(stack.device.requests)
-    assert [response.status_code for response in responses] == [504, 504]
-    # web UI は 30 秒で応答を待つのをやめる。
-    assert 25 <= elapsed < 30
+    for response in responses:
+        assert response.status_code == 504
+        # web UI は 30 秒で応答を待つのをやめる。
+        assert 25 <= response.elapsed.total_seconds() < 30
     # 打ち切った操作の残りを、後から送らない。
     assert stack.api.get("/api/status").status_code == 200
     assert stack.device.requests[presses:] == [
