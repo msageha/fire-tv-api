@@ -36,7 +36,7 @@
       },
       "complexity": {
         "preset": "all",
-        // tsconfig (astro の strictest) の noPropertyAccessFromIndexSignature は、index signature の型の項目を ["key"] で読ませる。
+        // tsconfig の noPropertyAccessFromIndexSignature は、index signature の型の項目を ["key"] で読ませる。
         // このルールは逆に .key を求めるので、型検査に合わせて外す。
         "useLiteralKeys": "off",
         // JSX で画面を組み立てる関数は長くなる。行数で機械的に分割すると、画面の構造を追いにくくなる。
@@ -46,6 +46,23 @@
         "preset": "all",
         // import は Vite と TypeScript が拡張子なしで解決する。
         "useImportExtensions": "off"
+      },
+      // 試験中 (nursery) のグループは preset で一括して有効にできない。型検査と安定版のルールが見逃す誤りを検出するものを選ぶ。
+      "nursery": {
+        "noBaseToString": "on",
+        "noInvalidFetchOptions": "on",
+        "noLateCurrentTargetAccess": "on",
+        "noLateEventControl": "on",
+        "noMisusedPromises": "on",
+        "noMisusedSpread": "on",
+        "noTailwindConflictingClasses": "on",
+        "noUnsafeMemberAccess": "on",
+        "noUnsafeReturn": "on",
+        "noUnsafeTypeAssertion": "on",
+        "useAwaitThenable": "on",
+        "useExhaustiveSwitchCases": "on",
+        "usePromiseRejectErrors": "on",
+        "useReactCompiler": "on"
       },
       "performance": {
         "preset": "all",
@@ -112,6 +129,10 @@
       "tailwindDirectives": true
     }
   },
+  // 既定では .astro の template を検査しない。
+  "html": {
+    "experimentalFullSupportEnabled": true
+  },
   "assist": {
     "actions": {
       "source": {
@@ -135,16 +156,9 @@
   },
   "overrides": [
     {
-      // Biome は .astro の template を解析しないので、frontmatter で宣言して template でだけ使う import と変数を未使用と誤検知する。
       "includes": ["**/*.astro"],
       "linter": {
         "rules": {
-          "correctness": {
-            "noUnusedImports": "off",
-            "noUnusedVariables": "off",
-            // .astro のコンポーネントの default export を解釈せず、存在しない export と誤検知する。存在しない import は astro check が検出する。
-            "noUnresolvedImports": "off"
-          },
           "style": {
             // Astro のコンポーネントは default export なので、ファイル名を export 名と照合できない。Astro の慣習の PascalCase のコンポーネント名と、URL になる kebab-case のページ名を許す。
             "useFilenamingConvention": {

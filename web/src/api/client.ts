@@ -153,6 +153,6 @@ export async function fetcher<T>(url: string, init: RequestInit): Promise<T> {
   if (!response.ok || (body === undefined && response.status !== HTTP_NO_CONTENT)) {
     throw errorOf(response, { body, cause: parseError });
   }
-  // 本文の形は API の OpenAPI から生成した呼び出し側の型 (T) に従う。
+  // biome-ignore lint/nursery/noUnsafeTypeAssertion: この画面を配る API サーバー自身の応答なので、本文の形は検証せず、API の OpenAPI から生成した呼び出し側の型 (T) とみなす。
   return body as T;
 }
