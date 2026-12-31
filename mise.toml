@@ -31,6 +31,22 @@ mkdir -p "$(dirname "$TOKEN_FILE")"
 uv run --locked uvicorn main:app --reload --app-dir src --host 127.0.0.1 --port 8000
 """
 
+[tasks.test]
+description = "API のテストを並列に実行し、coverage を表示する。実機には接続しない"
+dir = "{{config_root}}/api"
+# 計測は worker・API サーバーのプロセスごとの断片に分かれ、report がまとめて集計する。
+# 中断した実行や、同じ checkout で並行して走る実行 (手動と pre-push の hook 等) の断片を混ぜないよう、
+# 実行ごとの一時ディレクトリに置く。
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+data_dir="$(mktemp -d)"
+trap 'rm -rf "$data_dir"' EXIT
+export COVERAGE_FILE="$data_dir/.coverage"
+uv run --locked coverage run -m pytest
+uv run --locked coverage report
+"""
+
 [tasks.lint]
 description = "API の Python の lint と整形 (ruff)、モジュール間の依存の向き (import-linter)、型 (ty) を検査する"
 dir = "{{config_root}}/api"
@@ -225,7 +241,7 @@ description = "キャッシュを削除する"
 dir = "{{config_root}}/api"
 run = [
   "find . -name '__pycache__' -type d -prune -exec rm -r {} +",
-  "rm -rf .ruff_cache .ty_cache .import_linter_cache",
+  "rm -rf .pytest_cache .ruff_cache .ty_cache .import_linter_cache .hypothesis",
 ]
 
 [tasks.docs]

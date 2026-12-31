@@ -1,8 +1,9 @@
-# commitlint を commit-msg stage で動かすため、commit-msg hook も導入する
+# commitlint を commit-msg stage で、テストを pre-push stage で動かすため、それらの hook も導入する
 default_install_hook_types:
   - pre-commit
   - commit-msg
-# stages 未指定の hook は導入した全 hook type で走るため、commit-msg stage で重ねて走らないよう限定する
+  - pre-push
+# stages 未指定の hook は導入した全 hook type で走るため、commit-msg・pre-push stage で重ねて走らないよう限定する
 default_stages:
   - pre-commit
 
@@ -114,6 +115,14 @@ repos:
         files: ^(api/(.*\.pyi?|pyproject\.toml|uv\.lock|\.python-version)|mise\.toml|mise\.lock)$
         pass_filenames: false
         include_deleted: true
+      - id: test
+        name: Run python tests with mise run test
+        language: system
+        entry: mise run test
+        files: ^(api/(.*\.pyi?|pyproject\.toml|uv\.lock|\.python-version)|mise\.toml|mise\.lock)$
+        pass_filenames: false
+        include_deleted: true
+        stages: [pre-push]
       # Biome は web/biome.jsonc を web/ から読む (直下から --config-path で指すと設定の入れ子として拒否する) ので、
       # web/ へ移り、渡されたパスから web/ を外して整形する。mise run format-web と同じく、先に依存を web/pnpm-lock.yaml と揃える。
       # require_serial: ファイルを分けて並列に実行すると、同じ web/node_modules への pnpm install が重なる。

@@ -250,5 +250,11 @@ API の OpenAPI から、web UI が API を呼ぶ関数と型 (web/src/api/gener
 - **Usage:** `run-image`
 
 Docker イメージを build し、root filesystem を read-only にして capability をすべて外した状態で port 8000 で起動する。接続先は FIRE_TV_HOST で、ALLOWED_HOSTS を設定していれば渡す。token は Docker の volume fire-tv-api-data に残る
+
+## `test`
+
+- **Usage:** `test`
+
+API のテストを並列に実行し、coverage を表示する。実機には接続しない
 <!-- /mise-tasks -->
 <!-- dprint-ignore-end -->

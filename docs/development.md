@@ -8,7 +8,7 @@ API サーバー (Python) は `api/` の下に、web UI は `web/` の下にあ�
 
 ```
 api/
-  pyproject.toml   依存とツール (ruff・ty・import-linter) の設定
+  pyproject.toml   依存とツール (ruff・ty・import-linter・pytest・coverage) の設定
   uv.lock
   .python-version
   src/
@@ -25,6 +25,7 @@ api/
       web.py       web UI のビルド結果 (static/) の配信
     settings.py  環境変数
     main.py      FastAPI アプリと、クライアントの生成・要求の検査とセキュリティヘッダの middleware
+  tests/         機能ごとの e2e テストと、fake の Fire TV・API サーバーの起動 (harness.py)
 web/             web UI (Astro + React + Tailwind CSS)。静的ファイルにビルドする
   src/
     api/           API の呼び出し。呼ぶ関数と型は API の OpenAPI から生成し (generated.ts)、client.ts で送る
@@ -64,6 +65,25 @@ web UI は静的ファイルにビルドし、API と同じサーバーが `/sta
 
 web が API を呼ぶ関数と型 (`web/src/api/generated.ts`。追跡しない) は、`mise run openapi-client` が API の OpenAPI から [orval](https://orval.dev/) で生成します。期限・中断と失敗の応答の扱いは、生成した関数が使う `web/src/api/client.ts` にあります。`mise run lint-web`・`build-web`・`dev-web` が先に生成し直すので、API の応答や要求の形を変えると、合わなくなった web のコードを型検査が検出します。Docker の build も、`builder` stage が出した OpenAPI から同じ設定 (`web/orval.config.ts`) で生成します。
 
+### テスト
+
+テストは、利用者と同じく HTTP で API を呼ぶ e2e テストです。実機には接続しません。
+
+```mermaid
+flowchart LR
+    subgraph worker [pytest の xdist worker ごと]
+        test[テスト] -- HTTP --> server[uvicorn<br/>main:app<br/>subprocess]
+        server -- "127.0.0.x の 60000・8009・8080 番" --> fake[fake の Fire TV<br/>tests/harness.py]
+        test -. 届いた要求を確かめる .-> fake
+    end
+```
+
+- fake は [プロトコルの詳細](protocol.md) の 3 つのポートを、実機と同じ番号で受け付けます。接続先のポートは設定で変えられないので、同時に動く worker ごとに loopback の別のアドレスを使います。
+- macOS の loopback のアドレスは `127.0.0.1` だけなので、worker は 1 つになり、全体で 1 分ほどかかります。ほかのプログラムが `127.0.0.1` の 8080・8009・60000 番か、fake どうしの重なりを避けるのに使う 18009 番を使っていると、空くまで待ち、3 分たつと失敗します。
+- どんな入力でも成り立つべき契約 (文字列がそのままテレビに届く、範囲外の値を拒否する等) は、Hypothesis で入力を生成して確かめます。
+- coverage は API サーバーの subprocess も計測します。その計測が 1 つも残らなければ `mise run test` は失敗します。
+- 多くのテストは、worker ごとに 1 つの API サーバーを共有します。そのログは、最後の実行の分が、一時ディレクトリの `pytest-of-<ユーザー名>/pytest-current/popen-gw<番号>/api0/uvicorn.log` に残ります。API が 500 を返したときの traceback はここで見ます。
+
 ### Docker イメージ
 
 | 項目           | 内容                                                                                                                                        |
@@ -95,6 +115,7 @@ shell が無いので、`docker exec <container> sh` で入れず、shell を前
 | ------------------------------------------------------ | ----------------------------------------------------------------------------------- |
 | uv                                                     | Python 本体 (`api/.python-version`) と依存の管理                                    |
 | ruff / ty / import-linter                              | lint と整形 / 型検査 / 層の依存の検査 (`mise run lint`)                             |
+| pytest / Hypothesis / coverage                         | e2e テスト / 入力の生成 / 計測 (`mise run test`)                                    |
 | Node.js / pnpm                                         | web UI のビルドと依存の管理                                                         |
 | astro check / [Biome](https://biomejs.dev/)            | web UI の型検査 / lint と整形 (`mise run lint-web`)                                 |
 | [prek](https://github.com/j178/prek)                   | git hooks の実行 (`.pre-commit-config.yaml`)                                        |
@@ -129,6 +150,7 @@ Dockerfile に `LABEL` を足すときは、`.hadolint.yaml` の `label-schema` 
 | タイミング       | 実行するもの                                                                                                                    |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | commit           | commit するファイルの整形 (ruff・Biome・dprint)、README のタスク一覧の同期、`mise run lint`・`mise run lint-web`、gitleaks など |
+| push             | `mise run test`                                                                                                                 |
 | commit message   | commitlint (Conventional Commits の検査)                                                                                        |
 | main への commit | `no-commit-to-branch` が止める                                                                                                  |
 
@@ -173,6 +195,7 @@ GITHUB_TOKEN=$(gh auth token) mise exec arbitre shellcheck -- arbitre --strict-e
 `.github/workflows/ci.yaml` と `pr-title.yaml` は pull request で次の job を並列に実行します。job の `name` が required status check の名前になり、[msageha/.github](https://github.com/msageha/.github) の reusable workflow を呼ぶ job は `<呼び出し側の job の name> / <本体の job の name>` になります。
 
 - `prek`: `mise run pre-commit` で全ファイルに commit 時の hook (commit message と `no-commit-to-branch` を除く) を実行します。`lint` hook は `uv run --locked` で動くため、`api/uv.lock` と `api/pyproject.toml` の不整合もここで失敗します。
+- `verify`: `mise run test` でテストを実行します。
 - `actions-lint / zizmor`・`actions-lint / arbitre`: zizmor と arbitre を online の検査込みで実行します (`reusable-actions-lint.yaml`)。
 - `gitleaks / gitleaks`: コミット履歴全体のシークレットスキャン (`reusable-gitleaks.yaml`)。
 - `pr-title / pr-title`: PR タイトルと、squash merge で付く ` (#<番号>)` を足したタイトルを、`.config/commitlint.config.mjs` の規則で検査します (`reusable-pr-title.yaml`)。
@@ -230,6 +253,7 @@ gh api -X POST "repos/$REPO/rulesets" --input - <<'JSON'
       "strict_required_status_checks_policy": false,
       "required_status_checks": [
         {"context": "prek", "integration_id": 15368},
+        {"context": "verify", "integration_id": 15368},
         {"context": "actions-lint / zizmor", "integration_id": 15368},
         {"context": "actions-lint / arbitre", "integration_id": 15368},
         {"context": "gitleaks / gitleaks", "integration_id": 15368},
